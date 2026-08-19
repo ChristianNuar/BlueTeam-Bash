@@ -1,21 +1,43 @@
 # BlueTeam-Bash
-A lightweight Bash script for monitoring Linux log files and detecting brute force login attempts, sudo abuse, and suspicious IPs.
 
-✅ Platforms and Technology Used (BlueTeam-Bash):
+BlueTeam-Bash is a one-shot triage script for a plaintext Ubuntu/Debian authentication log at `/var/log/auth.log`. It counts repeated OpenSSH failed-password events by source address and prints a compact summary of sudo-tagged entries.
 
-Operating System: Linux (Ubuntu/Debian-based systems)
+It is not a live monitor, a general syslog parser, or an automatic blocking tool.
 
-Scripting Language: Bash
+## What it checks
 
-Log Sources: /var/log/auth.log, syslog
+### Repeated SSH password failures
 
-Threat Detection Focus: Brute force attacks, failed logins, sudo abuse
+The script selects lines containing `Failed password`, extracts the source address from the OpenSSH message format, and counts occurrences. It prints an alert only when a source has more than `THRESHOLD` failures; with the default `THRESHOLD=5`, six failures are required.
 
-Security Tools: ufw (for optional auto-blocking), awk, grep, sort, uniq
+- Data source: OpenSSH authentication messages in `/var/log/auth.log`
+- ATT&CK: [T1110.001 — Password Guessing](https://attack.mitre.org/techniques/T1110/001/)
+- False positives: users repeatedly mistyping passwords, approved vulnerability scanners, health checks, and many clients sharing a NAT gateway or jump host
+- Tuning: adjust `THRESHOLD` to the host's normal failure rate, then validate the source against the asset role and approved testing windows before escalating. The script has no allowlist and does not block addresses.
 
-Execution: Command-line (manual or cron scheduled)
+### Sudo activity summary
 
-Output: Terminal logs and actionable alerts
+The script selects lines containing `sudo:` and prints the five most frequent combinations of timestamp and the ninth whitespace-delimited field. This is a raw triage summary, not a sudo-abuse detection: it has no allowlist, command parser, risk scoring, or ATT&CK mapping, and log-format differences can change what the ninth field contains.
+
+Use the summary to pivot into the original log and verify the invoking user, target account, command, working directory, and change window before escalating.
+
+## Supported environment and prerequisites
+
+- An Ubuntu/Debian-style host that writes plaintext authentication messages to the fixed path `/var/log/auth.log`
+- Bash plus `awk`, `grep`, `sort`, `uniq`, `head`, `mktemp`, and `rm`
+- Read permission for `/var/log/auth.log`
+
+Systemd journal-only hosts, alternate log paths, and non-OpenSSH message formats are not supported yet.
+
+## Usage
+
+Run a point-in-time scan:
+
+```bash
+bash detect_threats.sh
+```
+
+The script exits with an error if `/var/log/auth.log` is unavailable. If the file exists but cannot be read, run it from an account that has permission to read authentication logs.
 
 ## Temporary file safety
 
